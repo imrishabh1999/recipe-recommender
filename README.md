@@ -1,13 +1,3 @@
----
-title: Cook What You Have
-emoji: 🥘
-colorFrom: green
-colorTo: yellow
-sdk: docker
-app_port: 7860
-pinned: false
----
-
 # Cook What You Have
 
 A recipe recommender that starts from the wrong end of the problem.
@@ -340,6 +330,21 @@ one.
 results became "How To Cut Up A Chicken" and "Tomato Paste" — one-ingredient
 entries with trivially perfect coverage. Recipes with fewer than three
 non-staple ingredients are now **excluded outright**, not penalised.
+
+**A fixed constraint threshold cannot serve every pantry.** Recipes where more
+than half the non-staple ingredients were missing were dropped outright. That
+gave clean results for a four-item pantry and *zero* results for a two-item
+one, since no real dish is half-covered by two ingredients. Relaxing the cap
+globally let weak one-ingredient matches into the good queries instead.
+Retrieval now runs the strict cap first and only loosens it if the strict pass
+could not fill a page — quality where quality is available, answers everywhere
+else.
+
+**Readiness drives the visual design, not decoration.** Each result card is
+colour-coded by how many ingredients are still needed: green means cook it
+now, amber means one shop away. A page of twelve results reads as a gradient
+rather than a uniform wall of text, and the colour carries the same
+information the ranking does.
 
 **Fuzzy matching must not be substring-based.** rapidfuzz's default `WRatio`
 scored `dal` against `vidalia onion` above the cutoff, because the substring

@@ -67,26 +67,34 @@ export default function App() {
   const results = data?.results ?? [];
 
   return (
-    <div className="shell">
-      <header className="masthead">
-        <h1 className="wordmark">
-          Cook what
-          <em>you have</em>
-        </h1>
-        <div className="masthead-note">
-          {health ? (
-            <>
-              <b>{health.recipes.toLocaleString()}</b> recipes ·{" "}
-              <b>{health.vocabulary.toLocaleString()}</b> ingredients indexed
-              <br />
-              ranked by what is already in your kitchen
-            </>
-          ) : (
-            "connecting to the index…"
-          )}
+    <>
+      <header className="hero">
+        <div className="hero-inner">
+          <span className="eyebrow">pantry-first recipes</span>
+          <h1 className="wordmark">
+            Cook what
+            <em>you have</em>
+          </h1>
+          <p className="hero-sub">
+            Tell it what is in the kitchen right now. It ranks recipes by how
+            much of them you can already make, and shows exactly why each one
+            made the list.
+          </p>
+          <span className="corpus-pill">
+            <i />
+            {health ? (
+              <>
+                <b>{health.recipes.toLocaleString()}</b> recipes ·{" "}
+                <b>{health.vocabulary.toLocaleString()}</b> ingredients indexed
+              </>
+            ) : (
+              "connecting to the index…"
+            )}
+          </span>
         </div>
       </header>
 
+      <div className="shell">
       <div className="layout">
         <PantryPanel
           items={items}
@@ -175,6 +183,7 @@ export default function App() {
           )}
         </main>
       </div>
-    </div>
+      </div>
+    </>
   );
 }

@@ -128,6 +128,10 @@ export default function PantryPanel({
           Separate with commas. Enter to add.
         </p>
 
+        {items.length === 0 && (
+          <p className="chips-empty">nothing on the shelf yet</p>
+        )}
+
         <div className="chips">
           {items.map((name) => (
             <span
@@ -145,6 +149,9 @@ export default function PantryPanel({
         </div>
 
         <div className="divider" />
+
+        <div className="filter-block">
+          <p className="block-label">Narrow it down</p>
 
         <div className="control-row">
           <label className="field-label" htmlFor="time-range">
@@ -182,7 +189,7 @@ export default function PantryPanel({
           onChange={(e) => setMaxMissing(Number(e.target.value))}
         />
 
-        <div style={{ marginTop: 14 }}>
+        <div style={{ marginTop: 16 }}>
           <span className="field-label">Diet</span>
           <div className="toggle-row">
             {DIETS.map((d) => (
@@ -196,6 +203,7 @@ export default function PantryPanel({
               </button>
             ))}
           </div>
+        </div>
         </div>
 
         <button className="cook-button" onClick={onSubmit} disabled={busy || !items.length}>
