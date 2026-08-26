@@ -1,0 +1,12 @@
+{
+  "recipes_raw": 231637,
+  "supplement_recipes": 60,
+  "recipes_after_filter": 220403,
+  "canonical_before_prune": 11509,
+  "vocab_size": 7194,
+  "recipes_final": 220327,
+  "interactions": 1011859,
+  "users": 187719,
+  "recipes_deployed": 60000,
+  "interactions_deployed": 759358
+}

@@ -79,6 +79,8 @@ class RecipeOut(BaseModel):
     n_steps: int
     score: float
     coverage: float
+    n_total_ingredients: int
+    n_staples_assumed: int
     matched: list[str]
     missing: list[str]
     avg_rating: float | None

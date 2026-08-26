@@ -3,8 +3,10 @@ __pycache__/
 .venv/
 venv/
 .env
-backend/data/processed/
 backend/data/raw/RAW_*.csv
+backend/data/raw/sample_*.csv
+backend/eval_report.*
+backend/eval/eval_report.*
 frontend/node_modules/
 frontend/dist/
 .DS_Store

@@ -69,7 +69,7 @@ def _load_supplement(path: Path, start_id: int) -> pd.DataFrame | None:
 
 
 def build(recipes_csv: Path, interactions_csv: Path, out_dir: Path,
-          supplement: Path | None = None) -> dict:
+          supplement: Path | None = None, max_recipes: int | None = None) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     stats: dict = {}
 
@@ -142,6 +142,28 @@ def build(recipes_csv: Path, interactions_csv: Path, out_dir: Path,
     stats["interactions"] = len(inter)
     stats["users"] = inter["user_id"].nunique()
 
+    if max_recipes and len(recipes) > max_recipes:
+        # Deployment build. Rated recipes are the ones the collaborative
+        # signal can speak to, and unrated ones are mostly long-tail noise,
+        # so ranking by rating count keeps the useful corpus and drops the
+        # weight. Curated recipes are always kept -- they have no ratings by
+        # construction and are the whole point of the supplement.
+        counts = inter.groupby("recipe_id").size()
+        recipes = recipes.assign(_n=recipes["id"].map(counts).fillna(0))
+        curated = recipes[recipes["source"] == "curated"]
+        rest = recipes[recipes["source"] != "curated"].nlargest(
+            max_recipes - len(curated), "_n"
+        )
+        recipes = (
+            pd.concat([curated, rest])
+            .drop(columns="_n")
+            .sort_values("id")
+            .reset_index(drop=True)
+        )
+        inter = inter[inter["recipe_id"].isin(set(recipes["id"]))]
+        stats["recipes_deployed"] = len(recipes)
+        stats["interactions_deployed"] = len(inter)
+
     recipes.to_parquet(out_dir / "recipes.parquet", index=False)
     inter.to_parquet(out_dir / "interactions.parquet", index=False)
     (out_dir / "vocab.json").write_text(
@@ -154,11 +176,38 @@ def build(recipes_csv: Path, interactions_csv: Path, out_dir: Path,
     return stats
 
 
+def _pick(base: Path, full: str, sample: str) -> Path:
+    """Prefer the full corpus, fall back to the sample if that is all there is.
+
+    Both are valid inputs. Hardcoding one filename meant the pipeline broke
+    depending on which download the user had on disk.
+    """
+    if (base / full).exists():
+        return base / full
+    if (base / sample).exists():
+        return base / sample
+    raise FileNotFoundError(
+        f"Need {full} or {sample} in {base}. "
+        "Download the Food.com dataset from Kaggle and place the CSVs there."
+    )
+
+
 if __name__ == "__main__":
     import sys
 
     base = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("data/raw")
     out = Path(sys.argv[2]) if len(sys.argv) > 2 else Path("data/processed")
-    s = build(base / "RAW_recipes.csv", base / "RAW_interactions.csv", out,
-              supplement=base / "indian_recipes.json")
+    limit = None
+    for a in sys.argv[3:]:
+        if a.startswith("--limit="):
+            limit = int(a.split("=", 1)[1])
+
+    recipes = _pick(base, "RAW_recipes.csv", "sample_recipes.csv")
+    inter = _pick(base, "RAW_interactions.csv", "sample_interactions.csv")
+    print(f"recipes:      {recipes.name}")
+    print(f"interactions: {inter.name}")
+    if limit:
+        print(f"limit:        {limit:,} recipes (deployment build)")
+    s = build(recipes, inter, out, supplement=base / "indian_recipes.json",
+              max_recipes=limit)
     print(json.dumps(s, indent=2))

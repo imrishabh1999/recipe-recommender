@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from rapidfuzz import fuzz as rf_fuzz
 from rapidfuzz import process as rf_process
 
 # Words that describe preparation or quality, not the ingredient itself.
@@ -68,6 +69,15 @@ ALIASES = {
     "aloo": "potato", "pyaz": "onion", "lehsun": "garlic", "adrak": "ginger",
     "tamatar": "tomato", "atta": "flour", "maida": "flour",
     "besan": "chickpea flour", "chana dal": "chickpea", "rajma": "kidney bean",
+    "dal": "lentil", "daal": "lentil", "dhal": "lentil", "moong": "lentil",
+    "moong dal": "lentil", "toor dal": "lentil", "arhar dal": "lentil",
+    "masoor dal": "red lentil", "urad dal": "black lentil",
+    "sooji": "semolina", "rava": "semolina", "suji": "semolina",
+    "poha": "rice flake", "sabudana": "tapioca pearl", "gobi": "cauliflower",
+    "matar": "green pea", "palak": "spinach", "methi": "fenugreek leaf",
+    "nimbu": "lemon", "kadhi patta": "curry leaf", "elaichi": "cardamom",
+    "dalchini": "cinnamon", "saunf": "fennel seed", "ajwain": "carom seed",
+    "hing": "asafoetida", "kali mirch": "black pepper", "sarson": "mustard",
     "jeera": "cumin seed", "haldi": "turmeric", "namak": "salt",
     "cheeni": "sugar", "doodh": "milk", "makhan": "butter", "dahee": "yogurt",
     "corn flour": "cornstarch", "cornflour": "cornstarch",
@@ -197,10 +207,20 @@ class IngredientVocab:
             method = "alias" if cleaned_alias else "exact"
             return MatchResult(raw, canonical, self.name_to_id[canonical], method, 100.0)
 
-        hit = rf_process.extractOne(canonical, self.names, score_cutoff=fuzzy_cutoff)
+        # Plain Levenshtein ratio, not the default partial matcher. WRatio
+        # scored "dal" against "vidalia onion" above 86 because the substring
+        # is present, which silently produced a wrong -- not empty -- answer.
+        hit = rf_process.extractOne(
+            canonical,
+            self.names,
+            scorer=rf_fuzz.ratio,
+            score_cutoff=fuzzy_cutoff,
+        )
         if hit:
             name, score, _ = hit
-            return MatchResult(raw, name, self.name_to_id[name], "fuzzy", float(score))
+            # Guard against a short query matching a much longer name.
+            if abs(len(name) - len(canonical)) <= max(4, len(canonical) // 2):
+                return MatchResult(raw, name, self.name_to_id[name], "fuzzy", float(score))
 
         return MatchResult(raw, None, None, "unmatched", 0.0)
 

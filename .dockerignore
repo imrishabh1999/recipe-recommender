@@ -1,0 +1,7 @@
+**/node_modules
+**/dist
+**/__pycache__
+**/.venv
+backend/data/raw/RAW_*.csv
+backend/data/raw/sample_*.csv
+.git
