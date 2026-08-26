@@ -7,8 +7,12 @@ This one asks what is already in your kitchen and ranks recipes by how much of
 them you can cook right now. Every result explains itself: which of your
 ingredients it uses, what is still missing, and why it ranked where it did.
 
-- **Live demo:** _add your Hugging Face Space URL here_
-- **Repository:** _add your GitHub URL here_
+- **Live demo:** https://recipe-recommender-7qvf.onrender.com
+- **Repository:** https://github.com/imrishabh1999/recipe-recommender
+
+> The demo runs on Render's free tier, which sleeps after 15 minutes of
+> inactivity. The first request may take up to 50 seconds while the container
+> wakes; everything after that responds in well under a second.
 
 ---
 
@@ -195,7 +199,7 @@ URL.
 | Matching | rapidfuzz | fast Levenshtein over a 7k vocabulary |
 | Storage | Parquet | columnar, compressed, loads in ~2s |
 | UI | React + Vite | no framework beyond what the interaction needs |
-| Deploy | Docker on Hugging Face Spaces | free, single URL, no cold-start paywall |
+| Deploy | Docker on Render | free tier, single URL, container stays warm while in use |
 
 No vector database, no embedding model, no LLM. Each was considered; none
 earned its complexity for a query that is fundamentally a weighted set
@@ -384,11 +388,13 @@ URL and there is no CORS configuration to get wrong.
   `vegetarian` is excluded even if it happens to be vegetarian.
 - Scoring weights are hand-tuned, not learned. With interaction data over
   pantry queries they could be fitted properly.
-- The deployed build uses a 60k-recipe subset (most-rated recipes plus all
-  curated ones) to keep the container small; the full 220k corpus runs
-  locally.
+- The deployed build uses a 20k-recipe subset (all curated recipes plus the
+  most-rated Food.com entries) to fit a 512 MB free-tier instance; the full
+  220k corpus runs locally and is what the evaluation in section 7 measures.
 - Single-process, in-memory index. Fine to roughly a few hundred concurrent
   users; beyond that the index belongs in a shared service.
+- The free-tier instance sleeps after 15 minutes idle, so the first request
+  after a quiet period pays a cold-start cost the engine itself does not.
 
 ## 12. Future improvements
 
@@ -479,19 +485,40 @@ Writes `eval_report.json` and `eval_report.md`.
 
 ## Deployment
 
-The Dockerfile builds the UI and serves it from FastAPI on port 7860.
+The Dockerfile builds the React bundle with Node, then serves it from the same
+FastAPI process, so the deployment is a single container on a single URL.
 
 ```bash
-# build a smaller corpus for the container
-python -m app.data_prep data/raw data/processed --limit=60000
+# build a corpus sized for the target instance
+python -m app.data_prep data/raw data/processed --limit=20000
 
 docker build -t cook-what-you-have .
 docker run -p 7860:7860 cook-what-you-have
 ```
 
-For Hugging Face Spaces, create a Space with SDK **Docker**, push this
-repository, and commit `data/processed/` — the deployment build needs the
-artifacts present at image build time.
+Deployed on **Render** as a Docker web service pointed at this repository.
+`PORT` is supplied by the platform and read by the container's start command,
+so no configuration is needed beyond selecting Docker as the runtime.
+
+`data/processed/` is committed rather than gitignored, because the image needs
+the prebuilt artifacts at build time — the raw Kaggle CSVs are 900 MB and
+cannot live in the repository.
+
+### Sizing the corpus
+
+The engine holds its index in memory, which sets a hard relationship between
+corpus size and the instance you need:
+
+| Recipes | Resident memory |
+|---|---|
+| 15,000 | ~320 MB |
+| 20,000 | ~400 MB |
+| 60,000 | ~990 MB |
+| 220,327 (full) | ~2 GB |
+
+The live demo runs 20,000 recipes to fit a 512 MB instance: all 60 curated
+recipes plus the most-rated Food.com entries, which retains 75% of the rating
+signal from 9% of the catalogue. The full corpus runs locally.
 
 ## Project layout
 
