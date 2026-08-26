@@ -38,7 +38,18 @@ N_HERO = 2            # how many of the rarest pantry items count as heroes
 HERO_MISS_PENALTY = 0.14  # applied when no hero ingredient appears at all
 
 MISSING_PENALTY = 0.10   # per missing non-staple ingredient
-MAX_MISSING_RATIO = 0.5  # drop recipes where over half the list is missing
+
+# How much of a recipe may be missing before it stops being a useful answer.
+#
+# A fixed cap cannot serve both cases. At 0.5 a four-item pantry gets clean
+# results but a two-item pantry gets nothing at all, because no real dish is
+# half-covered by two ingredients. Relaxing the cap for everyone instead lets
+# weak one-ingredient matches into good queries.
+#
+# So the cap is not fixed: retrieval runs strict first and only loosens if the
+# strict pass could not fill a page. Good queries keep their quality; sparse
+# pantries still get answers.
+MISSING_RATIO_LADDER = (0.5, 0.68, 0.85)
 # A recipe with fewer than three non-staple ingredients is a technique or a
 # condiment ("how to cut up a chicken", "tomato paste"), not a meal. These
 # scored top of the list under a strict no-shopping filter because coverage
@@ -57,6 +68,7 @@ class Query:
     top_k: int = 10
     heroes: set[int] = field(default_factory=set)
     idf_sum: float = 0.0
+    missing_ratio_cap: float = MISSING_RATIO_LADDER[0]
 
 
 @dataclass
@@ -217,7 +229,7 @@ class RecipeEngine:
             return None
         if len(missing) > q.max_missing:
             return None
-        if non_staple and len(missing) / len(non_staple) > MAX_MISSING_RATIO:
+        if non_staple and len(missing) / len(non_staple) > q.missing_ratio_cap:
             return None
 
         # Coverage: share of the recipe already satisfied, IDF-weighted so
@@ -329,15 +341,18 @@ class RecipeEngine:
             q.idf_sum = float(self.idf[list(q.ingredient_ids)].sum())
         rows = self._candidates(q)
         self.last_candidate_count = int(len(rows))
+        eligible = [int(r) for r in rows if self._passes_filters(int(r), q)]
+
         scored: list[tuple[int, float, dict]] = []
-        for row in rows:
-            row = int(row)
-            if not self._passes_filters(row, q):
-                continue
-            out = self._score_row(row, q)
-            if out is None:
-                continue
-            scored.append((row, out[0], out[1]))
+        for cap in MISSING_RATIO_LADDER:
+            q.missing_ratio_cap = cap
+            scored = []
+            for row in eligible:
+                out = self._score_row(row, q)
+                if out is not None:
+                    scored.append((row, out[0], out[1]))
+            if len(scored) >= q.top_k:
+                break
 
         scored.sort(key=lambda x: -x[1])
         top = self._mmr(scored, q.top_k)
