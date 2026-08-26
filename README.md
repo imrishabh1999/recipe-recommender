@@ -1,3 +1,13 @@
+---
+title: Cook What You Have
+emoji: 🥘
+colorFrom: green
+colorTo: yellow
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # Cook What You Have
 
 A recipe recommender that starts from the wrong end of the problem.
