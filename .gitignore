@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+backend/data/processed/
+backend/data/raw/RAW_*.csv
+frontend/node_modules/
+frontend/dist/
+.DS_Store
+.vscode/
